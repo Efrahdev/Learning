@@ -63,6 +63,8 @@ const pages = defineCollection({
     legacy: z.string().startsWith('/legacy/').endsWith('.html').optional(),
     // Audited, self-contained readers open directly; never invoke the legacy storage reset.
     standaloneReader: z.string().regex(/^\/readers\/[a-z0-9-]+\.html$/).optional(),
+    // Keep former landing-page URLs when a lesson moves between subjects.
+    aliases: z.array(z.string().regex(/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/)).optional(),
     // Where the old lesson came from (e.g. a Claude artifact link). For our records only.
     source: z.string().optional(),
   }).strict().refine((p) => !(p.legacy && p.standaloneReader), 'Choose either legacy or standaloneReader, not both.'),

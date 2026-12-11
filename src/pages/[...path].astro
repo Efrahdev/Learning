@@ -15,10 +15,12 @@ import { allFolders, allPages, ancestors, iconOf, getLibrary, plural, type Folde
 export async function getStaticPaths() {
   const root = await getLibrary();
   const folders = allFolders(root).filter((f) => f.depth > 0);
-  return [
+  const paths = [
     ...folders.map((folder) => ({ params: { path: folder.path }, props: { kind: 'folder' as const, folder } })),
-    ...allPages(root).map((page) => ({ params: { path: page.path }, props: { kind: 'page' as const, page } })),
+    ...allPages(root).flatMap((page) => [page.path, ...(page.data.aliases ?? [])].map((path) => ({ params: { path }, props: { kind: 'page' as const, page } }))),
   ];
+  if (new Set(paths.map(p => p.params.path)).size !== paths.length) throw new Error('A catalogue URL was assigned more than once.');
+  return paths;
 }
 type Props = { kind: 'folder'; folder: Folder } | { kind: 'page'; page: Page };
 const props = Astro.props;
