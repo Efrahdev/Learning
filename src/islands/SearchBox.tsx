@@ -26,7 +26,7 @@ export default function SearchBox({ lessons, autoFocus = false, limit = 7, inlin
   // "/" or Ctrl/⌘ + K jumps to the search box from anywhere on the page.
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      const typing = (e.target as HTMLElement)?.closest?.('input, textarea, [contenteditable="true"]');
+      const typing = (e.target as HTMLElement)?.closest?.('input:not([type="radio"]), textarea, [contenteditable="true"]');
       if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) {
         e.preventDefault();
         input.current?.focus();

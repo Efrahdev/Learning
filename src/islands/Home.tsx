@@ -1,97 +1,110 @@
 /**
- * The home page. Its job: get to any lesson fast.
- *
- *  1. Hero: the promise, instant search, and the Shelf, a still picture of the library where
- *     each subject is a book (the thicker the book, the more lessons inside). Tapping a book opens it.
- *  2. The library: every lesson, grouped by subject and topic, each ONE tap from here.
- *     A filter (All / Interactive / Reading) and a row of subject shortcuts sit on top.
- *
- * Built phone first: everything stacks in one column, nothing is pinned to the screen,
- * and every tap target is at least 48px tall.
+ * The home page is one bookmarkable subject directory. CSverse is a document link,
+ * not a filter. The other links keep native new-tab/history behaviour and all
+ * original lesson rows come from the catalogue; nothing is copied by hand.
  */
-import { useEffect, useId, useState, type CSSProperties } from 'react';
-import { LazyMotion, MotionConfig, domMax, m } from 'motion/react';
+import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import type { Catalogue, FolderItem, LessonItem } from '@lib/catalogue';
 import SearchBox from './SearchBox';
 import { Icon, plural } from './ui';
 import './islands.css';
 import './home.css';
 
+const sections = [
+  ['maths', 'Maths'], ['physics', 'Physics'], ['chemistry', 'Chemistry'],
+  ['english', 'English'], ['computer-science', 'Computer Science'], ['others', 'Others'],
+] as const;
+type Section = typeof sections[number][0];
 type Kind = 'all' | 'live' | 'read';
-const spring = { type: 'spring', stiffness: 420, damping: 34, mass: 0.8 } as const;
-const vt = (name: string) => ({ viewTransitionName: name }) as CSSProperties;
+const formats = [['all', 'All'], ['live', 'Interactive'], ['read', 'Reading']] as const;
+
+function sectionOf(slug: string): Section {
+  if (slug === 'coding' || slug === 'technology' || slug === 'front-end') return 'computer-science';
+  return sections.find(([key]) => key === slug)?.[0] ?? 'others';
+}
+
+function sectionFromHash(hash: string, subjects: FolderItem[]): Section {
+  if (!hash.startsWith('#s-')) return 'maths';
+  const slug = hash.slice(3);
+  return sections.find(([key]) => key === slug)?.[0]
+    ?? (subjects.some(s => s.slug === slug) ? sectionOf(slug) : 'maths');
+}
+
+function moveAcrossLinks(event: KeyboardEvent<HTMLElement>) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const links = [...event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[href]')];
+  const i = links.indexOf(event.target as HTMLAnchorElement);
+  if (i < 0) return;
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? links.length - 1
+    : event.key === 'ArrowRight' ? (i + 1) % links.length
+    : event.key === 'ArrowLeft' ? (i + links.length - 1) % links.length : -1;
+  if (next !== -1) { event.preventDefault(); links[next].focus(); }
+}
 
 export default function Home({ data, mapHref }: { data: Catalogue; mapHref: string }) {
-  return (
-    <MotionConfig reducedMotion="user">
-      <LazyMotion features={domMax} strict>
-        <Hero data={data} />
-        <Library data={data} mapHref={mapHref} />
-      </LazyMotion>
-    </MotionConfig>
-  );
-}
+  const [subject, setSubject] = useState<Section>('maths');
+  const [kind, setKind] = useState<Kind>('all');
+  const [hydrated, setHydrated] = useState(false);
+  const reader = data.subjects.find(s => s.slug === 'csverse')?.lessons.find(l => l.id === 'coding-csverse-reader');
+  const folders = data.subjects.filter(s => s.slug !== 'csverse');
+  const keep = (l: LessonItem) => kind === 'all' || (kind === 'live') === l.interactive;
+  useEffect(() => {
+    const sync = () => setSubject(sectionFromHash(window.location.hash, data.subjects));
+    sync(); setHydrated(true);
+    window.addEventListener('hashchange', sync); window.addEventListener('popstate', sync);
+    return () => { window.removeEventListener('hashchange', sync); window.removeEventListener('popstate', sync); };
+  }, [data.subjects]);
 
-/* ───────────────────────── Hero ───────────────────────── */
+  function openSection(event: MouseEvent<HTMLAnchorElement>, key: Section) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    const hash = '#s-' + key;
+    if (window.location.hash !== hash) history.pushState(null, '', hash);
+    setSubject(key);
+  }
 
-function greetingFor(h: number) {
-  return h < 5 ? 'Up late? Hello' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-}
-
-function Hero({ data }: { data: Catalogue }) {
-  const [greeting, setGreeting] = useState('Hello');
-  useEffect(() => setGreeting(greetingFor(new Date().getHours())), []);
-  const { totals } = data;
-  return (
-    <section className="hero" aria-labelledby="hero-title">
-      <div className="hero-copy">
-        <p className="hello">{greeting}!</p>
-        <h1 id="hero-title" className="hero-title">
-          Learn how everything <span className="hero-accent">works.</span>
-        </h1>
-        <p className="hero-lead">
-          {totals.lessons} lessons across {totals.subjects} subjects: {totals.interactive} hands-on labs to play with,
-          and {totals.lessons - totals.interactive} friendly guides to read.
-        </p>
-        <div className="search-wrap">
-          <SearchBox lessons={data.lessons} />
-        </div>
-        <a className="browse" href="#library">Browse every lesson <Icon name="arrow" size={18} /></a>
+  if (!reader) throw new Error('CSverse Reader is missing from its catalogue section.');
+  return <>
+    <header className="catalogue-intro">
+      <div><h1 className="catalogue-title">Learning Library</h1>
+        <p className="catalogue-lead">Choose a subject, or search the whole library.</p></div>
+      <div className="search-wrap"><MotionConfig reducedMotion="user"><LazyMotion features={domMax} strict><SearchBox lessons={data.lessons} /></LazyMotion></MotionConfig></div>
+    </header>
+    <section id="library" className="library" aria-label="Lesson catalogue">
+      <nav className="subject-nav" aria-label="Library subjects" onKeyDown={moveAcrossLinks}>
+        <a className="subject-link reader-link" href={reader.href}
+          title="Open the full CSverse Reader (about 60 MB on first visit)">CSverse <Icon name="arrow" size={15} /></a>
+        {sections.map(([key, label]) => <a key={key} className="subject-link" href={'#s-' + key}
+          aria-current={hydrated && subject === key ? 'location' : undefined} onClick={e => openSection(e, key)}>{label}</a>)}
+      </nav>
+      <div className="format-bar">
+        <fieldset className="format-switch"><legend className="sr-only">Kind of lesson</legend>
+          {formats.map(([key, label]) => <label key={key}>
+            <input type="radio" name="lesson-format" value={key} checked={kind === key} onChange={() => setKind(key)} />
+            <span>{label}</span>
+          </label>)}
+        </fieldset>
       </div>
-      <Shelf subjects={data.subjects} />
+      <div className="catalogue-panels" data-hydrated={hydrated ? 'yes' : undefined}>
+        {sections.map(([key,label]) => {
+          const members = folders.filter(s => sectionOf(s.slug) === key);
+          const n = members.reduce((sum,s) => sum + flatten(s).filter(keep).length, 0);
+          return <section key={key} id={'s-' + key} className="catalogue-panel" data-active={subject === key ? 'yes' : undefined} aria-label={label}>
+            <div className={members.length === 1 && n ? "catalogue-caption sr-only" : "catalogue-caption"}><h2>{label}</h2><span className="meta" role="status">
+              {kind === 'all' ? plural(n, 'lesson') : kind === 'live' ? plural(n, 'interactive lesson') : plural(n, 'reading lesson')}
+            </span></div>
+            {n ? <><div className="subjects">{members.filter(s => flatten(s).some(keep)).map(s =>
+              <SubjectBlock key={s.path} s={s} keep={keep} filtered={kind !== 'all'} alias={s.slug !== key} />)}</div>
+              <p className="catalogue-empty fallback-empty">No lessons of this format in {label} yet.</p></>
+              : <p className="catalogue-empty">No {kind === 'read' ? 'reading lessons' : kind === 'live' ? 'interactive lessons' : 'lessons'} in {label} yet.</p>}
+          </section>;
+        })}
+      </div>
+      <p className="lib-foot">Prefer a picture of everything? <a href={mapHref}>Open the library map <Icon name="arrow" size={16} /></a></p>
     </section>
-  );
+  </>;
 }
-
-/** The library as a shelf of books: one book per subject, thicker when it holds more lessons. Still, not animated. */
-function Shelf({ subjects }: { subjects: FolderItem[] }) {
-  const most = Math.max(1, ...subjects.map((s) => s.count));
-  const heights = [94, 100, 86, 97, 90, 100, 92, 84, 96, 88];
-  return (
-    <figure className="shelf">
-      <div className="shelf-books">
-        {subjects.map((s, n) => (
-          <a
-            key={s.path}
-            href={s.href}
-            data-accent={s.accent}
-            className={`book${s.count ? '' : ' is-empty'}`}
-            style={{ '--grow': (1 + (2.4 * s.count) / most).toFixed(2), '--h': `${heights[n % heights.length]}%` } as CSSProperties}
-            aria-label={`${s.title}: ${s.count ? plural(s.count, 'lesson') : 'coming soon'}`}
-          >
-            <span className="book-icon" aria-hidden="true" style={vt(`icon-${s.slug}`)}>{s.icon ?? '📘'}</span>
-            <span className="book-title" aria-hidden="true">{s.title}</span>
-            <span className="book-n" aria-hidden="true">{s.count}</span>
-          </a>
-        ))}
-        <span className="bookend" aria-hidden="true" />
-      </div>
-      <figcaption>Each book is a subject. The thicker the book, the more lessons inside.</figcaption>
-    </figure>
-  );
-}
-
-/* ───────────────────────── The library: every lesson, one tap away ───────────────────────── */
 
 interface Group { title: string | null; href?: string; lessons: LessonItem[] }
 
@@ -105,52 +118,11 @@ function groupsOf(s: FolderItem): Group[] {
   return out;
 }
 
-function Library({ data, mapHref }: { data: Catalogue; mapHref: string }) {
-  const [kind, setKind] = useState<Kind>('all');
-  const keep = (l: LessonItem) => kind === 'all' || (kind === 'live') === l.interactive;
-  const shown = data.lessons.filter(keep).length;
-  return (
-    <section id="library" className="library" aria-labelledby="library-title">
-      <div className="lib-head">
-        <div className="lib-title">
-          <p className="eyebrow">The library</p>
-          <h2 id="library-title" className="section-title">Every lesson, one tap away</h2>
-        </div>
-        <Segmented
-          label="Kind of lesson"
-          value={kind}
-          onChange={setKind}
-          options={[{ v: 'all', label: 'All' }, { v: 'live', label: 'Interactive' }, { v: 'read', label: 'Reading' }]}
-        />
-      </div>
-      <p className="meta lib-count" role="status">
-        {kind === 'all' ? plural(shown, 'lesson') : `${plural(shown, kind === 'live' ? 'interactive lesson' : 'guide')}`}
-      </p>
-      <nav className="jump" aria-label="Jump to a subject">
-        {data.subjects.map((s) => {
-          const n = flatten(s).filter(keep).length;
-          return (
-            <a key={s.path} href={`#s-${s.slug}`} data-accent={s.accent} className={`jump-chip${n ? '' : ' is-dim'}`}>
-              <span aria-hidden="true">{s.icon}</span> {s.title} <span className="jump-n">{n}</span>
-            </a>
-          );
-        })}
-      </nav>
-      <div className="subjects">
-        {data.subjects.map((s) => <SubjectBlock key={s.path} s={s} keep={keep} filtered={kind !== 'all'} />)}
-      </div>
-      <p className="lib-foot">
-        Prefer a picture of everything? <a href={mapHref}>Open the library map <Icon name="arrow" size={16} /></a>
-      </p>
-    </section>
-  );
-}
-
-function SubjectBlock({ s, keep, filtered }: { s: FolderItem; keep: (l: LessonItem) => boolean; filtered: boolean }) {
+function SubjectBlock({ s, keep, filtered, alias }: { s: FolderItem; keep: (l: LessonItem) => boolean; filtered: boolean; alias?: boolean }) {
   const groups = groupsOf(s).map((g) => ({ ...g, lessons: g.lessons.filter(keep) })).filter((g) => g.lessons.length);
   const n = groups.reduce((sum, g) => sum + g.lessons.length, 0);
   return (
-    <section id={`s-${s.slug}`} data-accent={s.accent} className={`subj${n ? '' : ' is-empty'}`} aria-labelledby={`t-${s.slug}`}>
+    <section id={alias ? `s-${s.slug}` : undefined} data-accent={s.accent} className={`subj${n ? '' : ' is-empty'}`} aria-labelledby={`t-${s.slug}`}>
       <header className="subj-head">
         <span className="subj-icon" aria-hidden="true">{s.icon ?? '📁'}</span>
         <div className="subj-text">
@@ -165,7 +137,7 @@ function SubjectBlock({ s, keep, filtered }: { s: FolderItem; keep: (l: LessonIt
             <div key={g.title ?? 'all'} className="grp">
               {g.title && <h4 className="grp-title">{g.href ? <a href={g.href}>{g.title}</a> : g.title}</h4>}
               <ul className="lrows" role="list">
-                {g.lessons.map((l) => <li key={l.id}><LessonRow l={l} /></li>)}
+                {g.lessons.map((l) => <li key={l.id} data-format={l.interactive ? "live" : "read"}><LessonRow l={l} /></li>)}
               </ul>
             </div>
           ))}
@@ -185,19 +157,5 @@ function LessonRow({ l }: { l: LessonItem }) {
       </span>
       <span className="lrow-go" aria-hidden="true"><Icon name="chevron" size={18} /></span>
     </a>
-  );
-}
-
-function Segmented<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { v: T; label: string }[] }) {
-  const id = useId();
-  return (
-    <div className="seg" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.v} type="button" role="radio" aria-checked={value === o.v} className={value === o.v ? 'on' : ''} onClick={() => onChange(o.v)}>
-          {value === o.v && <m.span layoutId={`seg-${id}`} className="seg-pill" transition={spring} />}
-          <span className="seg-label">{o.label}</span>
-        </button>
-      ))}
-    </div>
   );
 }

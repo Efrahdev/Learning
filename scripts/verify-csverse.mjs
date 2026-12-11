@@ -16,7 +16,10 @@ const home = await readFile('dist/index.html', 'utf8');
 const manifest = home.match(/<link\b[^>]*rel="manifest"[^>]*href="([^"]+)"/)?.[1];
 assert.ok(manifest, 'Site manifest link is missing');
 const base = new URL('.', new URL(manifest, 'https://test.invalid/')).pathname;
-for (const page of ['index.html','coding/index.html','coding/csverse-reader/index.html']) {
+for (const page of ['index.html','csverse/index.html','csverse/csverse-reader/index.html','coding/csverse-reader/index.html']) {
   assert.ok((await readFile(`dist/${page}`,'utf8')).includes(`href="${base}${name}"`), `Missing direct Reader link: ${page}`);
 }
+const coding = await readFile('dist/coding/index.html', 'utf8');
+assert.ok(!coding.includes(`href="${base}${name}"`), 'CSverse must not remain a Coding card');
+assert.equal((home.match(/class="subject-link reader-link"/g) ?? []).length, 1, 'Reader needs exactly one main link');
 console.log('CSverse: immutable Reader verified in source and distribution; direct catalogue routes verified.');

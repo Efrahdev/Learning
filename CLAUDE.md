@@ -80,7 +80,7 @@ source: https://claude.ai/artifact/…      # where an imported lesson came from
 - The build fails if a lesson `id` is missing, badly formed or duplicated, or if a lesson and a folder would share an address.
 
 ## Routes
-- `/` is the home page: a hero with instant search (`/` or Ctrl/⌘ K) and the **Shelf** (a still picture: one book per subject, thicker with more lessons; tap a book to open the subject), then **every lesson listed directly, grouped by subject and topic, one tap each**, with an All / Interactive / Reading filter and subject shortcuts. Owner rule: any lesson must be reachable in as few taps as possible, and no ambient animation on the home page. `/map/` shows the whole tree on one page, with a live filter.
+- `/` starts with **Learning Library**, global instant search (`/` or Ctrl/⌘ K) and seven primary links: **CSverse** (opens the immutable, standalone Reader), **Maths** (default), **Physics**, **Chemistry**, **English**, **Computer Science** (Coding, Front end and Technology), and **Others**. All / Interactive / Reading filters the selected subject. Keep original topic cards, landing-page URLs and `/map/` and `/search/` working; do not add a second subject selector or list CSverse inside Coding.
 - `/<any/folder/path>/` lists every lesson inside that folder, grouped by topic (with topic shortcuts), so any lesson is one tap from its subject. One route, `src/pages/[...path].astro`, serves every depth.
 - `/<folder/path>/<lesson>/` is a lesson: breadcrumb, the folder's lessons in a sidebar, previous/next. It always opens at the top.
 - `/search/`: instant search over titles, topics, tags and summaries (`?q=` works); results sit in the page, not in a pop-up. Full-text search inside lessons (Pagefind) is Phase 3.
