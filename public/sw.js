@@ -9,6 +9,10 @@ const VERSION = 'v1';
 const PAGES = `library-pages-${VERSION}`;
 const FILES = `library-files-${VERSION}`;
 const SCOPE = self.registration.scope; // e.g. https://efrahdev.github.io/Learning/
+const READER_URL = new URL('readers/csverse-reader-v4d.html', SCOPE).href;
+// CacheStorage is shared across Pages project paths. Never sweep unknown cache keys.
+// Explicitly list exact retired Learning cache names only when a migration needs one.
+const RETIRED_LEARNING_CACHES = [];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(PAGES).then((c) => c.add(SCOPE)).catch(() => {}));
@@ -17,7 +21,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key !== PAGES && key !== FILES) await caches.delete(key);
+    for (const key of RETIRED_LEARNING_CACHES) await caches.delete(key);
     await self.clients.claim();
   })());
 });
@@ -25,6 +29,29 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || !req.url.startsWith(SCOPE)) return;
+
+  // This versioned document is large and immutable. Never add it during installation.
+  // Stream the first actual visit while keeping the worker alive for the parallel copy.
+  if (req.mode === 'navigate' && req.url === READER_URL) {
+    const result = (async () => {
+      const cache = await caches.open(PAGES).catch(() => null);
+      const hit = cache && await cache.match(READER_URL).catch(() => undefined);
+      if (hit) return { response: hit };
+      try {
+        const response = await fetch(req);
+        const save = cache && response.ok && response.type === 'basic'
+          ? cache.put(READER_URL, response.clone()).catch(() => {}) : undefined;
+        return { response, save };
+      } catch {
+        return { response: new Response('CSverse Reader is not saved on this device. Reconnect and open it once, or open a downloaded copy.', {
+          status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        }) };
+      }
+    })();
+    event.respondWith(result.then(({ response }) => response));
+    event.waitUntil(result.then(({ save }) => save).catch(() => {}));
+    return;
+  }
 
   // Pages: network first; with no network, the saved copy (or the home page).
   if (req.mode === 'navigate') {
