@@ -48,7 +48,7 @@ function lessonItem(p: Page, trail: Folder[]): LessonItem {
     summary: p.data.summary ?? '',
     minutes: p.data.minutes,
     tags: p.data.tags ?? [],
-    interactive: Boolean(p.data.legacy),
+    interactive: Boolean(p.data.legacy || p.data.standaloneReader),
     accent: p.folder.accent,
     subject: trail[0]?.path ?? '',
     icon,
@@ -70,7 +70,7 @@ function folderItem(f: Folder, trail: Folder[]): FolderItem {
     accent: f.accent,
     blurb: f.blurb,
     count: inside.length,
-    interactive: inside.filter((p) => p.data.legacy).length,
+    interactive: inside.filter((p) => p.data.legacy || p.data.standaloneReader).length,
     folders,
     lessons,
   };

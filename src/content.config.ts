@@ -61,9 +61,11 @@ const pages = defineCollection({
     tags: z.array(z.string()).default([]),
     // An older single-file lesson shown as it is, inside the site frame. Path under public/.
     legacy: z.string().startsWith('/legacy/').endsWith('.html').optional(),
+    // Audited, self-contained readers open directly; never invoke the legacy storage reset.
+    standaloneReader: z.string().regex(/^\/readers\/[a-z0-9-]+\.html$/).optional(),
     // Where the old lesson came from (e.g. a Claude artifact link). For our records only.
     source: z.string().optional(),
-  }).strict(),
+  }).strict().refine((p) => !(p.legacy && p.standaloneReader), 'Choose either legacy or standaloneReader, not both.'),
 });
 
 export const collections = { folders, pages };

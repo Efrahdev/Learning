@@ -77,7 +77,7 @@ async function build(): Promise<Folder> {
     const slug = parts[parts.length - 1].replace(/\.(md|mdx)$/, '').replace(/^\d+[-_]/, '');
     const path = `${parent.path}/${slug}`;
     if (parent.pages.some((x) => x.slug === slug)) throw new Error(`Two lessons in content/${parent.path}/ would both live at /${path}/. Rename one file.`);
-    parent.pages.push({ id: p.id, slug, path, href: url(`${path}/`), folder: parent, data: p.data, entry: p });
+    parent.pages.push({ id: p.id, slug, path, href: p.data.standaloneReader ? url(p.data.standaloneReader) : url(`${path}/`), folder: parent, data: p.data, entry: p });
   }
 
   // A lesson and a sub-folder must not share an address.

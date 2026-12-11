@@ -12,7 +12,7 @@ const { pages, compact = false } = Astro.props;
         <span class="body">
           <span class="name">{p.data.title}</span>
           {!compact && p.data.summary && <span class="summary">{p.data.summary}</span>}
-          {!compact && (p.data.minutes || p.data.legacy) && <span class="meta">{[p.data.minutes && `${p.data.minutes} minutes`, p.data.legacy && 'interactive'].filter(Boolean).join(' · ')}</span>}
+          {!compact && (p.data.minutes || p.data.legacy || p.data.standaloneReader) && <span class="meta">{[p.data.minutes && `${p.data.minutes} minutes`, (p.data.legacy || p.data.standaloneReader) && 'interactive'].filter(Boolean).join(' · ')}</span>}
         </span>
       </a>
     </li>
